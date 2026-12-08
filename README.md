@@ -1,0 +1,1 @@
+Portable C++20 source to solve the Calibron 12 puzzle designed by Theodore Edison (son of Thomas) in 1933. Can be compiled by Microsoft Visual Studio (e.g. 2022) or GNU G++ for x64/Windows or ARM/Linux targets, among other options.No dependencies. Running time about 15 seconds on my mid-range 2026-vintage laptop.
