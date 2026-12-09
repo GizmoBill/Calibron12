@@ -57,6 +57,13 @@ constexpr int factorial(int n)
 // *              *
 // ****************
 //
+// Edison's original instructions said to assemble the pieces into a rectangle,
+// with dimensions unspecified. His pieces did not state their dimensions. We use
+// the dimensions given in the Creative Crafthouse puzzle, and their hint that the
+// solution is a square assembly. The total area of the 12 pieces is 2^6 * 7^2 units,
+// so there are only 10 distinct rectangles that can be made, and most can be
+// ruled out by inspection.
+//
 // int is used for piece number, 0 - 11. uint32_t is used for a bit set of one
 // or more pieces
 
