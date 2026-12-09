@@ -617,7 +617,8 @@ std::vector<std::vector<Pose>> findSolutions(const std::vector<std::vector<Pose>
     if (solutionFound(pieces, grid, border))
       solutions.push_back(border);
 
-    std::cerr << std::format("\r{:6}/{:6}", b, borderList.size());
+    if (b % 100 == 0)
+      std::cerr << std::format("\r{:6}/{:6}, found {}", b, borderList.size(), solutions.size());
   }
 
   return solutions;
@@ -683,6 +684,6 @@ int main(int argc, const char** argv)
   std::cout << std::format("\n{} solution{}\n",
                            solutions.size(), solutions.size() == 1 ? "" : "s");
 
-  for (std::vector<Pose> solution : solutions)
+  for (const std::vector<Pose>& solution : solutions)
     std::cout << showAssembly(solution);
 }
