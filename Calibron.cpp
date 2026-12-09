@@ -15,6 +15,35 @@
 #include <vector>
 #include <array>
 #include <utility>
+#include <chrono>
+// ***********
+// *         *
+// *  Timer  *
+// *         *
+// ***********
+
+// A simple timer class using the portable high res clock in chrono.
+class Timer
+{
+public:
+  using Clock = std::chrono::high_resolution_clock;
+
+  Timer()
+  {
+    t0_ = Clock::now();
+  }
+
+  double elapsedSeconds() const
+  {
+    Clock::duration t = Clock::now() - t0_;
+    return (double)t.count() * clockPeriod;
+  }
+
+private:
+  static constexpr double clockPeriod =
+    (double)Clock::duration::period::num / Clock::duration::period::den;
+  Clock::time_point t0_;
+};
 
 // ***************
 // *             *
@@ -110,9 +139,8 @@ private:
 
 std::vector<SideDescriptor> getPotentialSides()
 {
+  Timer t;
   std::vector<SideDescriptor> sideList;
-
-  uint64_t numSides = 0;
 
   // Each piece can be not used or used in each of two orientations, 3^12 combinations
   for (int select = 1; select < 531441; ++select)
@@ -134,11 +162,11 @@ std::vector<SideDescriptor> getPotentialSides()
     }
 
     if (sideLen == SideLength)
-      numSides += sideList.emplace_back(pieces, orients).size();
+      sideList.emplace_back(pieces, orients);
   }
 
-  std::cout << std::format("{} potential sides with {} possible corners\n",
-                           sideList.size(), numSides);
+  double time = t.elapsedSeconds();
+  std::cout << std::format("{} side sets in {:.3f} seconds\n", sideList.size(), time);
 
   return sideList;
 }
@@ -417,14 +445,18 @@ void borderSearch(const Four& corners, const Four& middleSets, const Four& orien
 void findValidBorders(std::vector<SideDescriptor> sideList,
                       std::vector<std::vector<Pose>>& borderList)
 {
-  uint64_t borders = 0;
+  std::cout << "\nFinding borders\n";
+
+  Timer t;
+
+  uint64_t borderSets = 0;
+  uint64_t potentialBorders = 0;
   uint32_t loopCounter = 0;
 
   Four pieces, orients, corners;
 
   std::vector<Pose> border;
 
-  std::cout << "Finding borders\n";
 
   for (const SideDescriptor& sd0 : sideList)
   {
@@ -492,7 +524,11 @@ void findValidBorders(std::vector<SideDescriptor> sideList,
                   border.clear();
                   borderSearch(corners, middleSets, orients, 0, border, borderList);
 
-                  ++borders;
+                  ++borderSets;
+                  int combos = 1;
+                  for (uint32_t set : middleSets)
+                    combos *= factorial(std::popcount(set));
+                  potentialBorders += combos;
                 }
               }
             }
@@ -500,12 +536,22 @@ void findValidBorders(std::vector<SideDescriptor> sideList,
         }
       }
     }
-
-    std::cerr << std::format("\r{:4}/{:4}", ++loopCounter, sideList.size());
   }
 
-  std::cout << std::format(Locale, "\n{:L} potential border sets, {:L} valid borders\n",
-                           borders, borderList.size());
+  double time = t.elapsedSeconds();
+  std::cout << 
+    std::format(Locale, "\nStart with {:9L} potential border sets\nExpands to {:9L} potential borders\n"
+                        "Reduces to {:9L} valid borders in {:.3f} seconds\n",
+                borderSets, potentialBorders, borderList.size(), time);
+
+  std::array<int, 13> borderSizeHist;
+  borderSizeHist.fill(0);
+  for (const auto& border : borderList)
+    ++borderSizeHist[border.size()];
+  std::cout << "\nBordeSize    Number\n";
+  for (int i = 0; i <= 12; ++i)
+    if (borderSizeHist[i] > 0)
+      std::cout << std::format("   {:2}        {:6}\n", i, borderSizeHist[i]);
 }
 
 // *********************
@@ -600,9 +646,9 @@ bool solutionFound(uint32_t piecesToFit, Grid& grid, std::vector<Pose>& alreadyF
 
 std::vector<std::vector<Pose>> findSolutions(const std::vector<std::vector<Pose>>& borderList)
 {
-  std::vector<std::vector<Pose>> solutions;
+  std::cout << "\nFinding solutions\n";
 
-  std::cout << "Finding solutions\n";
+  std::vector<std::vector<Pose>> solutions;
 
   for (int b = 0; b < borderList.size(); ++b)
   {
@@ -623,9 +669,6 @@ std::vector<std::vector<Pose>> findSolutions(const std::vector<std::vector<Pose>
     // Recursive search for solutions
     if (solutionFound(pieces, grid, border))
       solutions.push_back(border);
-
-    if (b % 100 == 0)
-      std::cerr << std::format("\r{:6}/{:6}, found {}", b, borderList.size(), solutions.size());
   }
 
   return solutions;
@@ -682,14 +725,18 @@ std::string showAssembly(const std::vector<Pose>& poses)
 
 int main(int argc, const char** argv)
 {
+  Timer tAll;
   std::vector<SideDescriptor> sideList = getPotentialSides();
 
   std::vector<std::vector<Pose>> borderList;
   findValidBorders(sideList, borderList);
 
+  Timer t;
   std::vector<std::vector<Pose>> solutions = findSolutions(borderList);
-  std::cout << std::format("\n{} solution{}\n",
-                           solutions.size(), solutions.size() == 1 ? "" : "s");
+  double time = t.elapsedSeconds(), timeAll = tAll.elapsedSeconds();
+
+  std::cout << std::format("{} solution{} in {:.3f} seconds\nTotal time {:.3f} seconds\n",
+                           solutions.size(), solutions.size() == 1 ? "" : "s", time, timeAll);
 
   for (const std::vector<Pose>& solution : solutions)
     std::cout << showAssembly(solution);
