@@ -377,6 +377,8 @@ int permutationTable[24][4] =
   { 3, 2, 1, 0}
 };
 
+using Assembly = std::vector<Pose>;
+
 // Expand middleSet into middleVec in some order, doesn't matter which one
 int getMiddles(uint32_t middleSet, int* middleVec)
 {
@@ -386,7 +388,7 @@ int getMiddles(uint32_t middleSet, int* middleVec)
   return middleNum;
 }
 
-bool tryPlace(std::vector<Pose>& border, int look)
+bool tryPlace(Assembly& border, int look)
 {
   for (int k = 0; k < look; ++k)
     if (!border.back().fits(border[k]))
@@ -400,7 +402,7 @@ bool tryPlace(std::vector<Pose>& border, int look)
 // border. Return true if none of the placed pieces overlap previously placed
 // pieces. If false is returned, an undefined number of pieces have been pushed.
 bool placeMiddles(const int* middles, int num, int combo, const Four& orients, int side,
-                  int offset, std::vector<Pose>& border)
+                  int offset, Assembly& border)
 {
   int prevSides = (int)border.size() - 1;
 
@@ -422,11 +424,11 @@ bool placeMiddles(const int* middles, int num, int combo, const Four& orients, i
 // Recursive exhaustive search for valid borders, where none of the pieces overlap.
 // Valid borders are added to borderList.
 void borderSearch(const Four& corners, const Four& middleSets, const Four& orients, int side,
-                  std::vector<Pose>& border, std::vector<std::vector<Pose>>& borderList)
+                  Assembly& border, std::vector<Assembly>& borderList)
 {
   int piece = bitNum(corners[side]);
   int orient = (orients[side] >> piece) & 1;
-  const Pose& pose = border.emplace_back(piece, orient, side, 0);
+  border.emplace_back(piece, orient, side, 0);
   size_t size = border.size();
 
   if (!tryPlace(border, size - 1))
@@ -455,7 +457,7 @@ void borderSearch(const Four& corners, const Four& middleSets, const Four& orien
 // a little different. All side combinations are considered, with rotation, reflection,
 // and equal piece symmetries considered only once. 
 void findValidBorders(std::vector<SideDescriptor> sideList,
-                      std::vector<std::vector<Pose>>& borderList)
+                      std::vector<Assembly>& borderList)
 {
   std::cout << "\nFinding borders\n";
 
@@ -467,8 +469,8 @@ void findValidBorders(std::vector<SideDescriptor> sideList,
 
   Four pieces, orients, corners;
 
-  std::vector<Pose> border;
-
+  Assembly border;
+  border.reserve(12);
 
   for (const SideDescriptor& sd0 : sideList)
   {
@@ -616,7 +618,7 @@ private:
 // piece must go (either orientation). If no piece fits at that corner
 // we're done. If a piece fits, place it and recurse to one smaller set
 // and one larger assembly.
-bool solutionFound(uint32_t piecesToFit, Grid& grid, std::vector<Pose>& alreadyFit)
+bool solutionFound(uint32_t piecesToFit, Grid& grid, Assembly& alreadyFit)
 {
   if (piecesToFit == 0)
     return true;
@@ -656,16 +658,16 @@ bool solutionFound(uint32_t piecesToFit, Grid& grid, std::vector<Pose>& alreadyF
   return false;
 }
 
-std::vector<std::vector<Pose>> findSolutions(const std::vector<std::vector<Pose>>& borderList)
+std::vector<Assembly> findSolutions(const std::vector<Assembly>& borderList)
 {
   std::cout << "\nFinding solutions\n";
 
-  std::vector<std::vector<Pose>> solutions;
+  std::vector<Assembly> solutions;
 
   for (int b = 0; b < borderList.size(); ++b)
   {
     // make a copy of the next valid border
-    std::vector<Pose> border = borderList[b];
+    Assembly border = borderList[b];
 
     // find pieces not in the border
     uint32_t pieces = 0;
@@ -692,7 +694,7 @@ std::vector<std::vector<Pose>> findSolutions(const std::vector<std::vector<Pose>
 // *                              *
 // ********************************
 
-std::string showAssembly(const std::vector<Pose>& poses)
+std::string showAssembly(const Assembly& poses)
 {
   std::array<std::array<char, SideLength * 2>, SideLength> dsply;
   for (auto& line : dsply)
@@ -740,16 +742,16 @@ int main(int argc, const char** argv)
   Timer tAll;
   std::vector<SideDescriptor> sideList = getPotentialSides();
 
-  std::vector<std::vector<Pose>> borderList;
+  std::vector<Assembly> borderList;
   findValidBorders(sideList, borderList);
 
   Timer t;
-  std::vector<std::vector<Pose>> solutions = findSolutions(borderList);
+  std::vector<Assembly> solutions = findSolutions(borderList);
   double time = t.elapsedSeconds(), timeAll = tAll.elapsedSeconds();
 
   std::cout << std::format("{} solution{} in {:.3f} seconds\nTotal time {:.3f} seconds\n",
                            solutions.size(), solutions.size() == 1 ? "" : "s", time, timeAll);
 
-  for (const std::vector<Pose>& solution : solutions)
+  for (const Assembly& solution : solutions)
     std::cout << showAssembly(solution);
 }
