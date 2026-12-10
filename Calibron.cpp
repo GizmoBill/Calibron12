@@ -16,6 +16,7 @@
 #include <array>
 #include <utility>
 #include <chrono>
+
 // ***********
 // *         *
 // *  Timer  *
@@ -385,6 +386,14 @@ int getMiddles(uint32_t middleSet, int* middleVec)
   return middleNum;
 }
 
+bool tryPlace(std::vector<Pose>& border, int look)
+{
+  for (int k = 0; k < look; ++k)
+    if (!border.back().fits(border[k]))
+      return false;
+  return true;
+}
+
 // Place num middles along side of a border using the permutation specified by combo
 // and starting at specified offset along the side, i.e. just after the corner piece.
 // 0 <= side < 4. 0 <= combo < num!. Poses of the placed pieces are pushed onto
@@ -401,9 +410,9 @@ bool placeMiddles(const int* middles, int num, int combo, const Four& orients, i
     int orient = (orients[side] >> piece) & 1;
     const Pose& pose = border.emplace_back(piece, orient, side, offset);
 
-    for (int k = 0; k < prevSides; ++k)
-      if (!pose.fits(border[k]))
-        return false;
+    if (!tryPlace(border, prevSides))
+      return false;
+
     offset += pose.span(side & 1).len();
   }
 
@@ -417,8 +426,11 @@ void borderSearch(const Four& corners, const Four& middleSets, const Four& orien
 {
   int piece = bitNum(corners[side]);
   int orient = (orients[side] >> piece) & 1;
-  border.emplace_back(piece, orient, side, 0);
+  const Pose& pose = border.emplace_back(piece, orient, side, 0);
   size_t size = border.size();
+
+  if (!tryPlace(border, size - 1))
+    return;
 
   int middles[4];
   int middleNum = getMiddles(middleSets[side], middles);
